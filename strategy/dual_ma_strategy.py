@@ -124,7 +124,8 @@ def prepare_backtest_data_for_tick(df_sliding: pd.DataFrame, short_period: int =
         补充了 ma_short/ma_long 列的 DataFrame。
     """
     prepared = df_sliding.copy()
-    prepared["ma_short"] = prepared["close"].rolling(window=short_period, min_periods=1).mean()  # 与 prepare_backtest_data 一致
+    prepared["ma_short"] = prepared["close"].rolling(
+        window=short_period, min_periods=1).mean()
     prepared["ma_long"] = prepared["close"].rolling(window=long_period, min_periods=1).mean()
     return prepared
 

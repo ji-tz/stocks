@@ -136,7 +136,10 @@ class SimulatedExchangeBase(StockExchange):
 
         if self.account.cash < total_cost:
             if self.verbose:
-                logger.warning("[%s] 买入失败：资金不足 (需要 %.2f, 可用 %.2f)", date.strftime('%Y-%m-%d'), total_cost, self.account.cash)
+                logger.warning(
+                    "[%s] 买入失败：资金不足 (需要 %.2f, 可用 %.2f)",
+                    date.strftime('%Y-%m-%d'), total_cost, self.account.cash,
+                )
             return TradeResult(
                 success=False,
                 message=f"资金不足：需要 {total_cost:.2f}，可用 {self.account.cash:.2f}",
@@ -158,7 +161,11 @@ class SimulatedExchangeBase(StockExchange):
         order = TradeOrder(date=date, action="buy", price=effective_price, shares=buy_shares)
 
         if self.verbose:
-            logger.info("[%s] 买入成功：价格 %.2f, 数量 %s, 成本 %.2f (佣金 %.2f), 剩余现金 %.2f", date.strftime('%Y-%m-%d'), effective_price, buy_shares, total_cost, commission, self.account.cash)
+            logger.info(
+                "[%s] 买入成功：价格 %.2f, 数量 %s, 成本 %.2f (佣金 %.2f), 剩余现金 %.2f",
+                date.strftime('%Y-%m-%d'), effective_price, buy_shares,
+                total_cost, commission, self.account.cash,
+            )
 
         return TradeResult(
             success=True,
@@ -181,7 +188,10 @@ class SimulatedExchangeBase(StockExchange):
 
         if self.account.position.shares < sell_shares:
             if self.verbose:
-                logger.warning("[%s] 卖出失败：持仓不足 (需要 %s, 持有 %s)", date.strftime('%Y-%m-%d'), sell_shares, self.account.position.shares)
+                logger.warning(
+                    "[%s] 卖出失败：持仓不足 (需要 %s, 持有 %s)",
+                    date.strftime('%Y-%m-%d'), sell_shares, self.account.position.shares,
+                )
             return TradeResult(
                 success=False,
                 message=f"持仓不足：需要 {sell_shares}，持有 {self.account.position.shares}",
@@ -218,7 +228,13 @@ class SimulatedExchangeBase(StockExchange):
         order = TradeOrder(date=date, action="sell", price=effective_price, shares=sell_shares)
 
         if self.verbose:
-            logger.info("[%s] 卖出成功：价格 %.2f, 数量 %s, 收入 %.2f (佣金 %.2f, 印花税 %.2f), 本次盈亏 %.2f, 累计盈亏 %.2f, 现金 %.2f", date.strftime('%Y-%m-%d'), effective_price, sell_shares, net_proceeds, commission, stamp_duty, realized_pl_this, self.realized_pl, self.account.cash)
+            logger.info(
+                "[%s] 卖出成功：价格 %.2f, 数量 %s, 收入 %.2f (佣金 %.2f, 印花税 %.2f),"
+                " 本次盈亏 %.2f, 累计盈亏 %.2f, 现金 %.2f",
+                date.strftime('%Y-%m-%d'), effective_price, sell_shares,
+                net_proceeds, commission, stamp_duty, realized_pl_this,
+                self.realized_pl, self.account.cash,
+            )
 
         return TradeResult(
             success=True,
@@ -241,7 +257,13 @@ class SimulatedExchangeBase(StockExchange):
 
         action_str = f"操作: {action}" if action else "操作: 持有"
 
-        logger.info("[%s] 开盘: %.2f | 收盘: %.2f | %s | 持仓: %s | 成本: %.2f | 现金: %.2f | 市值: %.2f | 总值: %.2f | 浮盈: %.2f", date.strftime('%Y-%m-%d'), price_open, price_close, action_str, pos.shares, pos.avg_cost, self.account.cash, market_value, total_value, unrealized_pl)
+        logger.info(
+            "[%s] 开盘: %.2f | 收盘: %.2f | %s | 持仓: %s | 成本: %.2f |"
+            " 现金: %.2f | 市值: %.2f | 总值: %.2f | 浮盈: %.2f",
+            date.strftime('%Y-%m-%d'), price_open, price_close, action_str,
+            pos.shares, pos.avg_cost, self.account.cash, market_value,
+            total_value, unrealized_pl,
+        )
 
     def get_real_time_price(self, symbol: str) -> float:
         _ = symbol

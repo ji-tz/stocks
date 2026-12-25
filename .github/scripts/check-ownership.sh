@@ -53,6 +53,7 @@ match_owner() {
     REASONIX.md)                                       echo "HERMES" ;;
     CLAUDE.md)                                         echo "ARCH" ;;
     main.py)                                           echo "GUI" ;;
+    logging_config.py)                                 echo "GUI" ;;
     requirements.txt|pip.conf)                         echo "TRADER" ;;
     .flake8|.pylintrc|mypy.ini)                        echo "LEAD" ;;
     data/*)                                            echo "EXCH" ;;

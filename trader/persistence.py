@@ -166,7 +166,8 @@ class PersistenceDB:
             conn = self._get_conn()
             if strategy_key:
                 rows = conn.execute(
-                    "SELECT name, strategy_key, created_at FROM presets WHERE strategy_key = ? ORDER BY created_at DESC",
+                    "SELECT name, strategy_key, created_at FROM presets "
+                    "WHERE strategy_key = ? ORDER BY created_at DESC",
                     (strategy_key,),
                 ).fetchall()
             else:

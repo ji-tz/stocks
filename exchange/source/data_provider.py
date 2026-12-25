@@ -208,7 +208,11 @@ def _determine_missing_ranges(
             hi = nxt - pd.Timedelta(days=1)
             if sd is not None and hi < sd or ed is not None and lo > ed:
                 continue
-            ranges.append((format_date_for_source(max(lo, sd) if sd is not None else lo, 'akshare'), format_date_for_source(min(hi, ed) if ed is not None else hi, 'akshare')))
+            start = format_date_for_source(
+                max(lo, sd) if sd is not None else lo, 'akshare')
+            end = format_date_for_source(
+                min(hi, ed) if ed is not None else hi, 'akshare')
+            ranges.append((start, end))
 
     # Missing at the end
     if ed is not None and ed > cache_max:

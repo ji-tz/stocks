@@ -20,7 +20,16 @@ _configured = False
 def _parse_level(raw: str | None, default: int = logging.INFO) -> int:
     if not raw:
         return default
-    return {"CRITICAL": logging.CRITICAL, "ERROR": logging.ERROR, "WARNING": logging.WARNING, "WARN": logging.WARNING, "INFO": logging.INFO, "DEBUG": logging.DEBUG, "NOTSET": logging.NOTSET}.get(raw.upper(), default)
+    levels = {
+        "CRITICAL": logging.CRITICAL,
+        "ERROR": logging.ERROR,
+        "WARNING": logging.WARNING,
+        "WARN": logging.WARNING,
+        "INFO": logging.INFO,
+        "DEBUG": logging.DEBUG,
+        "NOTSET": logging.NOTSET,
+    }
+    return levels.get(raw.upper(), default)
 
 
 def _make_formatter() -> logging.Formatter:
@@ -43,7 +52,7 @@ def setup_logging(
     max_queue_size: int = 10000,
 ) -> None:
     """幂等安装异步日志：业务线程只入队，后台线程写 stderr/文件。"""
-    global _listeners, _handlers, _configured
+    global _configured
     with _lock:
         if _configured:
             return

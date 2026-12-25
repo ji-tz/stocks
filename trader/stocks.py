@@ -990,7 +990,10 @@ def run_multi_strategy_backtest(
         spec = get_strategy_spec(strategy_key)
         params = strategies_params.get(strategy_key, {})
         # 每个策略用其支持的成交价：传入价不支持时回退到 spec 默认价（如 close_reversal 用 close）
-        effective_trade_price = trade_price if trade_price in spec.supported_trade_prices else spec.supported_trade_prices[0]
+        effective_trade_price = (
+            trade_price if trade_price in spec.supported_trade_prices
+            else spec.supported_trade_prices[0]
+        )
 
         try:
             if spec.module_interface and spec.module_name:

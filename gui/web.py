@@ -1544,7 +1544,11 @@ def save_preset_route():
         return jsonify({'error': '缺少必填字段: name, strategy_key'}), 400
     params = data.get('params')
     if not params:
-        _known = {'name', 'preset_name', 'strategy', 'strategy_key', 'lot', 'lot_size', 'cash', 'init_cash', 'stock', 'stock_code', 'source', 'start_date', 'end_date', 'trade_price'}
+        _known = {
+            'name', 'preset_name', 'strategy', 'strategy_key', 'lot',
+            'lot_size', 'cash', 'init_cash', 'stock', 'stock_code',
+            'source', 'start_date', 'end_date', 'trade_price',
+        }
         params = {k: v for k, v in data.items() if k not in _known}
     try:
         persistence.save_preset(
