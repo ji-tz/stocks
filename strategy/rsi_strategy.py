@@ -127,8 +127,8 @@ def prepare_backtest_data_for_tick(df_sliding: pd.DataFrame, period: int = 14, *
     delta = prepared["close"].diff()
     gain = delta.clip(lower=0)
     loss = -delta.clip(upper=0)
-    avg_gain = gain.rolling(window=period, min_periods=period).mean()
-    avg_loss = loss.rolling(window=period, min_periods=period).mean()
+    avg_gain = gain.rolling(window=period, min_periods=1).mean()  # 与 prepare_backtest_data 一致：早期行用部分数据
+    avg_loss = loss.rolling(window=period, min_periods=1).mean()
     rs = avg_gain / avg_loss.where(avg_loss != 0)
     prepared["rsi"] = 100 - (100 / (1 + rs))
     prepared.loc[(avg_loss == 0) & (avg_gain > 0), "rsi"] = 100.0

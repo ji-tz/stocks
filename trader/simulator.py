@@ -88,10 +88,7 @@ class BacktestExchangeRunner:
         engine.account.position.avg_cost = first_price
 
         if self.verbose:
-            print(
-                f"[底仓初始化] 日期: {self._date_key(first_date)} | 股数: {base_shares} | "
-                f"成本价: {first_price:.4f} | 占用资金: {cost:.2f}"
-            )
+            logger.info("[底仓初始化] 日期: %s | 股数: %s | 成本价: %.4f | 占用资金: %.2f", self._date_key(first_date), base_shares, first_price, cost)
         return base_shares
 
     def run(
@@ -107,7 +104,7 @@ class BacktestExchangeRunner:
         trade_price: str = "open",
         granularity: str = "1d",
         enable_scheduled_orders: bool = False,
-        enforce_t_plus_one: bool = False,
+        enforce_t_plus_one: bool = True,
         require_base_position_for_t_plus_one_intraday: bool = False,
         base_position_lots: Optional[int] = None,
         mode: str = "backtest",
@@ -185,16 +182,11 @@ class BacktestExchangeRunner:
         today_bought_shares: Dict[str, float] = {}
 
         if use_verbose:
-            print(f"\n{'=' * 100}")
-            print(f"开始回测交易 - 股票: {symbol if symbol else '未知'}")
-            print(f"初始资金: {self.init_cash:.2f}, 交易手数: {self.lot_size}, 粒度: {granularity}")
-            print(
-                f"数据范围: {df['date'].iloc[0].strftime('%Y-%m-%d')} 至 "
-                f"{df['date'].iloc[-1].strftime('%Y-%m-%d')}"
-            )
-            print(f"数据行数: {len(df)}")
-            print("时钟: BacktestClock")
-            print(f"{'=' * 100}\n")
+            logger.info("开始回测交易 - 股票: %s", symbol if symbol else '未知')
+            logger.info("初始资金: %.2f, 交易手数: %s, 粒度: %s", self.init_cash, self.lot_size, granularity)
+            logger.info("数据范围: %s 至 %s", df['date'].iloc[0].strftime('%Y-%m-%d'), df['date'].iloc[-1].strftime('%Y-%m-%d'))
+            logger.info("数据行数: %s", len(df))
+            logger.info("时钟: BacktestClock")
 
         def schedule_order(action: str, after_bars: Optional[int] = None,
                            after_hours: Optional[int] = None, tag: str = "") -> None:
@@ -304,10 +296,7 @@ class BacktestExchangeRunner:
                     sellable_shares = float(engine.get_position().shares) - today_bought_shares.get(date_key, 0.0)
                     if sellable_shares < sell_shares:
                         if use_verbose:
-                            print(
-                                f"[{date.strftime('%Y-%m-%d')}] 卖出拦截（T+1）："
-                                f"可卖 {sellable_shares} 股，小于计划卖出股数 {sell_shares}"
-                            )
+                            logger.warning("[%s] 卖出拦截（T+1）：可卖 %s 股，小于计划卖出股数 %s", date.strftime('%Y-%m-%d'), sellable_shares, sell_shares)
                         return
 
                 result = engine.sell(date=date, price=execution_price, shares=sell_shares)
@@ -321,7 +310,7 @@ class BacktestExchangeRunner:
                             "shares": sell_shares,
                             "cash": round(result.cash_after, 2),
                             "shares_after": result.shares_after,
-                            "realized_pl": round(engine.realized_pl, 4),
+                            "realized_pl": round(result.realized_pl, 4),  # 单笔已实现盈亏，不是累计值
                             "source": action_source,
                         }
                     )
@@ -372,13 +361,18 @@ class BacktestExchangeRunner:
             engine.feed_tick(row)
 
             action = None
+            # 防前视：决策只能用上一 bar 已知信息（收盘价/日期），执行用当前 bar 开盘价。
+            # 首 bar 无上一 bar，跳过策略决策。open_price 保留当前 bar（开盘时已知）。
+            prev_row = df.iloc[current_idx - 1] if current_idx > 0 else None
+            decision_close_price = float(prev_row["close"]) if prev_row is not None else price_close
+            decision_date = prev_row["date"] if prev_row is not None else date
             decision_kwargs_chain = [
                 {
                     "open_price": price_open,
-                    "close_price": price_close,
+                    "close_price": decision_close_price,
                     "avg_cost": avg_cost,
                     "shares": pos.shares,
-                    "date": date,
+                    "date": decision_date,
                     "cash": engine.get_cash(),
                     "trade_price": execution_price,
                     "trade_price_field": trade_price,
@@ -388,18 +382,18 @@ class BacktestExchangeRunner:
                 },
                 {
                     "open_price": price_open,
-                    "close_price": price_close,
+                    "close_price": decision_close_price,
                     "avg_cost": avg_cost,
                     "shares": pos.shares,
-                    "date": date,
+                    "date": decision_date,
                 },
                 {
                     "open_price": price_open,
-                    "close_price": price_close,
+                    "close_price": decision_close_price,
                     "avg_cost": avg_cost,
                     "shares": pos.shares,
                 },
-            ]
+            ] if prev_row is not None else []
 
             action_raw = None
             for decision_kwargs in decision_kwargs_chain:
@@ -509,7 +503,7 @@ class BacktestExchangeRunner:
                     progress_callback(tick_data)
                 except Exception as e:
                     if use_verbose:
-                        print(f"警告: 进度回调失败 - {e}")
+                        logger.warning("进度回调失败 - %s", e)
 
             # Tick-by-tick pacing: ~40ms between ticks => ~10s for 250 trading days
             if tick_interval > 0 and tick.bar_index < tick.total_bars:
@@ -520,24 +514,21 @@ class BacktestExchangeRunner:
         max_capital_used = self.init_cash - min_cash
 
         if use_verbose:
-            print("\n" + "=" * 100)
-            print("回测交易结束")
-            print("=" * 100)
-            print(f"总交易次数: {engine.trade_count}")
-            print(f"最终现金: {final_summary['cash']:.2f}")
-            print(f"最小现金余额: {min_cash:.2f}")
-            print(f"最大占用资金: {max_capital_used:.2f}")
-            print(f"最终持仓: {final_summary['shares']} 股")
-            print(f"平均成本: {final_summary['avg_cost']:.4f}")
-            print(f"最新价格: {last_price:.4f}")
-            print(f"市值: {final_summary['market_value']:.2f}")
-            print(f"总资产: {final_summary['total_value']:.2f}")
-            print(f"已实现盈亏: {final_summary['realized_pl']:.4f}")
-            print(f"未实现盈亏: {final_summary['unrealized_pl']:.4f}")
             total_pl = final_summary['realized_pl'] + final_summary['unrealized_pl']
-            print(f"总盈亏: {total_pl:.4f}")
-            print(f"收益率: {(total_pl / self.init_cash * 100):.2f}%")
-            print(f"{'=' * 100}\n")
+            logger.info("回测交易结束")
+            logger.info("总交易次数: %s", engine.trade_count)
+            logger.info("最终现金: %.2f", final_summary['cash'])
+            logger.info("最小现金余额: %.2f", min_cash)
+            logger.info("最大占用资金: %.2f", max_capital_used)
+            logger.info("最终持仓: %s 股", final_summary['shares'])
+            logger.info("平均成本: %.4f", final_summary['avg_cost'])
+            logger.info("最新价格: %.4f", last_price)
+            logger.info("市值: %.2f", final_summary['market_value'])
+            logger.info("总资产: %.2f", final_summary['total_value'])
+            logger.info("已实现盈亏: %.4f", final_summary['realized_pl'])
+            logger.info("未实现盈亏: %.4f", final_summary['unrealized_pl'])
+            logger.info("总盈亏: %.4f", total_pl)
+            logger.info("收益率: %.2f%%", total_pl / self.init_cash * 100)
 
         # ---- 计算标准化 metrics ----
         total_pl = final_summary["realized_pl"] + final_summary["unrealized_pl"]
@@ -644,7 +635,7 @@ class BacktestExchangeRunner:
         trade_price: str = "open",
         granularity: str = "1d",
         enable_scheduled_orders: bool = False,
-        enforce_t_plus_one: bool = False,
+        enforce_t_plus_one: bool = True,
         require_base_position_for_t_plus_one_intraday: bool = False,
         base_position_lots: Optional[int] = None,
         mode: str = "backtest",

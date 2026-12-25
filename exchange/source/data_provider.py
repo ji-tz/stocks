@@ -161,7 +161,8 @@ def _merge_into_cache(cache_file: str, df_new: pd.DataFrame) -> None:
                 _save_cache(merged, cache_file)
                 return
             except Exception:
-                _save_cache(df_new.sort_values('date').reset_index(drop=True), cache_file)
+                # 读旧缓存失败时保留旧缓存，绝不用新数据整段覆盖（历史数据会丢失）
+                logger.warning("缓存合并失败，保留旧缓存: %s", cache_file)
                 return
         else:
             _save_cache(df_new.sort_values('date').reset_index(drop=True), cache_file)
@@ -198,6 +199,20 @@ def _determine_missing_ranges(
         miss_end = format_date_for_source(cache_min - pd.Timedelta(days=1), 'akshare')
         fmt_start = format_date_for_source(sd, 'akshare')
         ranges.append((fmt_start, miss_end))
+
+    # Missing inside the cache: calendar gap > 7 days (beyond a normal weekend)
+    dates = sorted(pd.to_datetime(cached_df['date']).unique())
+    for prev, nxt in zip(dates, dates[1:]):
+        if nxt - prev > pd.Timedelta(days=7):
+            lo = prev + pd.Timedelta(days=1)
+            hi = nxt - pd.Timedelta(days=1)
+            if sd is not None and hi < sd or ed is not None and lo > ed:
+                continue
+            start = format_date_for_source(
+                max(lo, sd) if sd is not None else lo, 'akshare')
+            end = format_date_for_source(
+                min(hi, ed) if ed is not None else hi, 'akshare')
+            ranges.append((start, end))
 
     # Missing at the end
     if ed is not None and ed > cache_max:

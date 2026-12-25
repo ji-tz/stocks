@@ -5,6 +5,7 @@ from trader import persistence
 import trader.stocks as stocks
 import os
 import sys
+from logging_config import setup_logging
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,8 @@ def get_version_info() -> str:
 
 
 def main():
+    # 异步日志：业务线程入队，后台线程写日志
+    setup_logging()
     print(f"\n=== {get_version_info()} ===\n")
 
     # 初始化持久化层（参数预设 + 回测结果历史）

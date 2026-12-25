@@ -367,15 +367,17 @@
       function fillForm(data) {
         /* Fill lot */
         const lotEl = document.querySelector('input[name="lot"]');
-        if (lotEl && data.lot) lotEl.value = data.lot;
+        if (lotEl && (data.lot_size || data.lot)) lotEl.value = data.lot_size || data.lot;
         /* Fill cash */
         const cashEl = document.querySelector('input[name="cash"]');
-        if (cashEl && data.cash) cashEl.value = data.cash;
-        /* Fill all other inputs by name */
-        Object.keys(data).forEach(function(key) {
-          if (key === 'strategy' || key === 'lot' || key === 'cash') return;
+        if (cashEl && (data.init_cash || data.cash)) cashEl.value = data.init_cash || data.cash;
+        /* Fill params dict, then remaining top-level fields by name */
+        var fields = (data.params && typeof data.params === 'object') ? Object.assign({}, data.params) : {};
+        Object.assign(fields, data);
+        Object.keys(fields).forEach(function(key) {
+          if (['strategy', 'strategy_key', 'lot', 'lot_size', 'cash', 'init_cash', 'params'].includes(key)) return;
           const el = document.querySelector('[name="' + key + '"]');
-          if (el) el.value = data[key];
+          if (el) el.value = fields[key];
         });
         /* Refresh fund preview after loading preset */
         updateFundPreview();
@@ -422,7 +424,9 @@
           if (!name || !name.trim()) return;
           name = name.trim();
           var formData = getFormData();
-          formData.preset_name = name;
+          formData.name = name;
+          formData.strategy_key = strategyKey;
+          formData.params = Object.fromEntries(Object.entries(formData).filter(function([k]) { return !['strategy', 'lot', 'cash'].includes(k); }));
           fetch('/save_preset', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

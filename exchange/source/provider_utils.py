@@ -34,12 +34,12 @@ def format_symbol_for_tencent(symbol: str) -> str:
     if s.startswith('sh') or s.startswith('sz') or s.startswith('bj'):
         return s
     if s.isdigit() and len(s) == 6:
-        if s.startswith('6'):
-            return f"sh{s}"
+        if s.startswith('6') or s.startswith('5') or s.startswith('9'):
+            return f"sh{s}"  # 沪市：6xxxx 股票、5xxxx ETF/基金、9xxxx B 股
         elif s.startswith('8'):
             return f"bj{s}"
         else:
-            return f"sz{s}"
+            return f"sz{s}"  # 深市：0xxxx/3xxxx
     return s
 
 

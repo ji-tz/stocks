@@ -30,7 +30,7 @@
       .return-neg { color: #c62828; font-weight: bold; }
       th, td { padding: 6px 8px; }
       }
-    </style
+    </style>
 
 /* === 移动端响应式适配 === */
 @media (max-width: 640px) {
@@ -130,7 +130,7 @@
     </div>
 
     <div class="card">
-      {% if records and records|length > 0 %}
+      {% if results and results|length > 0 %}
       <div class="table-container">
         <table>
           <thead>
@@ -148,11 +148,11 @@
             </tr>
           </thead>
           <tbody>
-            {% for r in records %}
+            {% for r in results %}
             <tr onclick="location.href='/result/{{ r.id }}'" style="cursor:pointer;">
               <td>{{ loop.index }}</td>
-              <td>{{ r.strategy_name or r.strategy or '-' }}</td>
-              <td>{{ r.symbol or '-' }}</td>
+              <td>{{ r.strategy_key or r.strategy_name or r.strategy or '-' }}</td>
+              <td>{{ r.stock_code or r.symbol or '-' }}</td>
               <td>{{ r.month or (r.start_date[:6] if r.start_date else '-') }}</td>
               <td class="{% if r.metrics and r.metrics.total_return_rate is defined %}{% if r.metrics.total_return_rate >= 0 %}return-pos{% else %}return-neg{% endif %}{% endif %}">
                 {% if r.metrics and r.metrics.total_return_rate is defined %}
@@ -181,7 +181,7 @@
                   -
                 {% endif %}
               </td>
-              <td>{{ r.trades or r.trade_count or '-' }}</td>
+              <td>{{ r.trades_count or r.trades or r.trade_count or '-' }}</td>
               <td>{% if r.preset_name %}<span class="badge">{{ r.preset_name }}</span>{% else %}-{% endif %}</td>
               <td>{{ r.created_at or r.timestamp or '-' }}</td>
             </tr>

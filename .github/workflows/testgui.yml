@@ -15,7 +15,9 @@ permissions:
 jobs:
   testgui:
     name: GUI截图测试
-    runs-on: ubuntu-latest
+    # Pin to ubuntu-24.04: Playwright 1.60.0 does not support ubuntu26.04
+    # (ubuntu-latest now resolves to 26.04), so install fails before tests run.
+    runs-on: ubuntu-24.04
     env:
       PORT: '5001'
 

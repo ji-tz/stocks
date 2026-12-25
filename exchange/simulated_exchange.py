@@ -2,9 +2,12 @@
 
 from datetime import datetime
 from typing import Dict, Optional
+import logging
 
 from exchange.base_engine import TradeOrder, TradeResult
 from exchange.exchange_interface import StockExchange
+
+logger = logging.getLogger(__name__)
 
 
 # ─── Market Detection ────────────────────────────────────────────────
@@ -117,7 +120,7 @@ class SimulatedExchangeBase(StockExchange):
 
         if buy_shares <= 0:
             if self.verbose:
-                print(f"[{date.strftime('%Y-%m-%d')}] 买入失败：股数必须为正数 ({buy_shares})")
+                logger.warning("[%s] 买入失败：股数必须为正数 (%s)", date.strftime('%Y-%m-%d'), buy_shares)
             return TradeResult(
                 success=False,
                 message=f"股数必须为正数：{buy_shares}",
@@ -133,7 +136,10 @@ class SimulatedExchangeBase(StockExchange):
 
         if self.account.cash < total_cost:
             if self.verbose:
-                print(f"[{date.strftime('%Y-%m-%d')}] 买入失败：资金不足 (需要 {total_cost:.2f}, 可用 {self.account.cash:.2f})")
+                logger.warning(
+                    "[%s] 买入失败：资金不足 (需要 %.2f, 可用 %.2f)",
+                    date.strftime('%Y-%m-%d'), total_cost, self.account.cash,
+                )
             return TradeResult(
                 success=False,
                 message=f"资金不足：需要 {total_cost:.2f}，可用 {self.account.cash:.2f}",
@@ -143,7 +149,7 @@ class SimulatedExchangeBase(StockExchange):
 
         self.account.cash -= total_cost
         self.account.position.shares += buy_shares
-        self.account.position.total_cost += cost_before_fees
+        self.account.position.total_cost += total_cost  # 含佣金：avg_cost 须反映全成本，否则盈亏口径不一致
         self.account.position.avg_cost = (
             self.account.position.total_cost / self.account.position.shares
             if self.account.position.shares > 0
@@ -155,10 +161,10 @@ class SimulatedExchangeBase(StockExchange):
         order = TradeOrder(date=date, action="buy", price=effective_price, shares=buy_shares)
 
         if self.verbose:
-            print(
-                f"[{date.strftime('%Y-%m-%d')}] 买入成功：价格 {effective_price:.2f}, 数量 {buy_shares}, "
-                f"成本 {total_cost:.2f} (佣金 {commission:.2f}), "
-                f"剩余现金 {self.account.cash:.2f}"
+            logger.info(
+                "[%s] 买入成功：价格 %.2f, 数量 %s, 成本 %.2f (佣金 %.2f), 剩余现金 %.2f",
+                date.strftime('%Y-%m-%d'), effective_price, buy_shares,
+                total_cost, commission, self.account.cash,
             )
 
         return TradeResult(
@@ -182,9 +188,9 @@ class SimulatedExchangeBase(StockExchange):
 
         if self.account.position.shares < sell_shares:
             if self.verbose:
-                print(
-                    f"[{date.strftime('%Y-%m-%d')}] 卖出失败：持仓不足 "
-                    f"(需要 {sell_shares}, 持有 {self.account.position.shares})"
+                logger.warning(
+                    "[%s] 卖出失败：持仓不足 (需要 %s, 持有 %s)",
+                    date.strftime('%Y-%m-%d'), sell_shares, self.account.position.shares,
                 )
             return TradeResult(
                 success=False,
@@ -222,11 +228,12 @@ class SimulatedExchangeBase(StockExchange):
         order = TradeOrder(date=date, action="sell", price=effective_price, shares=sell_shares)
 
         if self.verbose:
-            print(
-                f"[{date.strftime('%Y-%m-%d')}] 卖出成功：价格 {effective_price:.2f}, 数量 {sell_shares}, "
-                f"收入 {net_proceeds:.2f} (佣金 {commission:.2f}, 印花税 {stamp_duty:.2f}), "
-                f"本次盈亏 {realized_pl_this:.2f}, "
-                f"累计盈亏 {self.realized_pl:.2f}, 现金 {self.account.cash:.2f}"
+            logger.info(
+                "[%s] 卖出成功：价格 %.2f, 数量 %s, 收入 %.2f (佣金 %.2f, 印花税 %.2f),"
+                " 本次盈亏 %.2f, 累计盈亏 %.2f, 现金 %.2f",
+                date.strftime('%Y-%m-%d'), effective_price, sell_shares,
+                net_proceeds, commission, stamp_duty, realized_pl_this,
+                self.realized_pl, self.account.cash,
             )
 
         return TradeResult(
@@ -250,16 +257,12 @@ class SimulatedExchangeBase(StockExchange):
 
         action_str = f"操作: {action}" if action else "操作: 持有"
 
-        print(
-            f"[{date.strftime('%Y-%m-%d')}] "
-            f"开盘: {price_open:.2f} | 收盘: {price_close:.2f} | "
-            f"{action_str} | "
-            f"持仓: {pos.shares} | "
-            f"成本: {pos.avg_cost:.2f} | "
-            f"现金: {self.account.cash:.2f} | "
-            f"市值: {market_value:.2f} | "
-            f"总值: {total_value:.2f} | "
-            f"浮盈: {unrealized_pl:.2f}"
+        logger.info(
+            "[%s] 开盘: %.2f | 收盘: %.2f | %s | 持仓: %s | 成本: %.2f |"
+            " 现金: %.2f | 市值: %.2f | 总值: %.2f | 浮盈: %.2f",
+            date.strftime('%Y-%m-%d'), price_open, price_close, action_str,
+            pos.shares, pos.avg_cost, self.account.cash, market_value,
+            total_value, unrealized_pl,
         )
 
     def get_real_time_price(self, symbol: str) -> float:

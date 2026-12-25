@@ -106,9 +106,10 @@ class PersistenceDB:
         conn.commit()
 
     def close(self) -> None:
-        if self._conn is not None:
-            self._conn.close()
-            self._conn = None
+        with self._lock:
+            if self._conn is not None:
+                self._conn.close()
+                self._conn = None
 
     # ── Presets ───────────────────────────────────────────
 
@@ -150,27 +151,30 @@ class PersistenceDB:
             conn.commit()
 
     def load_preset(self, name: str) -> dict | None:
-        conn = self._get_conn()
-        row = conn.execute("SELECT * FROM presets WHERE name = ?", (name,)).fetchone()
-        if row is None:
-            return None
-        d = dict(row)
-        if d.get("params"):
-            d["params"] = json.loads(d["params"])
-        return d
+        with self._lock:
+            conn = self._get_conn()
+            row = conn.execute("SELECT * FROM presets WHERE name = ?", (name,)).fetchone()
+            if row is None:
+                return None
+            d = dict(row)
+            if d.get("params"):
+                d["params"] = json.loads(d["params"])
+            return d
 
     def list_presets(self, strategy_key: str | None = None) -> list[dict]:
-        conn = self._get_conn()
-        if strategy_key:
-            rows = conn.execute(
-                "SELECT name, strategy_key, created_at FROM presets WHERE strategy_key = ? ORDER BY created_at DESC",
-                (strategy_key,),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT name, strategy_key, created_at FROM presets ORDER BY created_at DESC"
-            ).fetchall()
-        return [dict(r) for r in rows]
+        with self._lock:
+            conn = self._get_conn()
+            if strategy_key:
+                rows = conn.execute(
+                    "SELECT name, strategy_key, created_at FROM presets "
+                    "WHERE strategy_key = ? ORDER BY created_at DESC",
+                    (strategy_key,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT name, strategy_key, created_at FROM presets ORDER BY created_at DESC"
+                ).fetchall()
+            return [dict(r) for r in rows]
 
     def delete_preset(self, name: str) -> None:
         with self._lock:
@@ -228,34 +232,36 @@ class PersistenceDB:
             return cursor.lastrowid
 
     def get_result(self, result_id: int) -> dict | None:
-        conn = self._get_conn()
-        row = conn.execute("SELECT * FROM results WHERE id = ?", (result_id,)).fetchone()
-        if row is None:
-            return None
-        d = dict(row)
-        if d.get("params"):
-            d["params"] = json.loads(d["params"])
-        if d.get("metrics"):
-            d["metrics"] = json.loads(d["metrics"])
-        return d
-
-    def list_results(self, page: int = 1, page_size: int = 20) -> tuple[list[dict], int]:
-        conn = self._get_conn()
-        offset = (page - 1) * page_size
-        rows = conn.execute(
-            "SELECT * FROM results ORDER BY created_at DESC LIMIT ? OFFSET ?",
-            (page_size, offset),
-        ).fetchall()
-        count = conn.execute("SELECT COUNT(*) FROM results").fetchone()[0]
-        items = []
-        for r in rows:
-            d = dict(r)
+        with self._lock:
+            conn = self._get_conn()
+            row = conn.execute("SELECT * FROM results WHERE id = ?", (result_id,)).fetchone()
+            if row is None:
+                return None
+            d = dict(row)
             if d.get("params"):
                 d["params"] = json.loads(d["params"])
             if d.get("metrics"):
                 d["metrics"] = json.loads(d["metrics"])
-            items.append(d)
-        return items, count
+            return d
+
+    def list_results(self, page: int = 1, page_size: int = 20) -> tuple[list[dict], int]:
+        with self._lock:
+            conn = self._get_conn()
+            offset = (page - 1) * page_size
+            rows = conn.execute(
+                "SELECT * FROM results ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (page_size, offset),
+            ).fetchall()
+            count = conn.execute("SELECT COUNT(*) FROM results").fetchone()[0]
+            items = []
+            for r in rows:
+                d = dict(r)
+                if d.get("params"):
+                    d["params"] = json.loads(d["params"])
+                if d.get("metrics"):
+                    d["metrics"] = json.loads(d["metrics"])
+                items.append(d)
+            return items, count
 
     # ── Paper Sessions ─────────────────────────────────────
 
@@ -323,30 +329,32 @@ class PersistenceDB:
                 conn.commit()
 
     def get_paper_session(self, session_id: int) -> dict | None:
-        conn = self._get_conn()
-        row = conn.execute(
-            "SELECT * FROM paper_sessions WHERE id = ?", (session_id,)
-        ).fetchone()
-        if row is None:
-            return None
-        d = dict(row)
-        if d.get("params"):
-            d["params"] = json.loads(d["params"])
-        return d
-
-    def list_paper_sessions(self, limit: int = 20, offset: int = 0) -> list[dict]:
-        conn = self._get_conn()
-        rows = conn.execute(
-            "SELECT * FROM paper_sessions ORDER BY created_at DESC LIMIT ? OFFSET ?",
-            (limit, offset),
-        ).fetchall()
-        items = []
-        for r in rows:
-            d = dict(r)
+        with self._lock:
+            conn = self._get_conn()
+            row = conn.execute(
+                "SELECT * FROM paper_sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            d = dict(row)
             if d.get("params"):
                 d["params"] = json.loads(d["params"])
-            items.append(d)
-        return items
+            return d
+
+    def list_paper_sessions(self, limit: int = 20, offset: int = 0) -> list[dict]:
+        with self._lock:
+            conn = self._get_conn()
+            rows = conn.execute(
+                "SELECT * FROM paper_sessions ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (limit, offset),
+            ).fetchall()
+            items = []
+            for r in rows:
+                d = dict(r)
+                if d.get("params"):
+                    d["params"] = json.loads(d["params"])
+                items.append(d)
+            return items
 
     # ── Paper Trades ───────────────────────────────────────
 
@@ -381,13 +389,14 @@ class PersistenceDB:
             return cursor.lastrowid
 
     def get_paper_trades(self, session_id: int, limit: int = 50) -> list[dict]:
-        conn = self._get_conn()
-        rows = conn.execute(
-            """SELECT * FROM paper_trades
-               WHERE session_id = ? ORDER BY id DESC LIMIT ?""",
-            (session_id, limit),
-        ).fetchall()
-        return [dict(r) for r in rows]
+        with self._lock:
+            conn = self._get_conn()
+            rows = conn.execute(
+                """SELECT * FROM paper_trades
+                   WHERE session_id = ? ORDER BY id DESC LIMIT ?""",
+                (session_id, limit),
+            ).fetchall()
+            return [dict(r) for r in rows]
 
 
 # ── 单例 & 模块级函数 ────────────────────────────────────
@@ -413,9 +422,10 @@ def init_db() -> bool:
 
 def close_db() -> None:
     global _db
-    if _db is not None:
-        _db.close()
-        _db = None
+    with _db_lock:
+        if _db is not None:
+            _db.close()
+            _db = None
 
 
 # ── Module-level 快捷函数 ────────────────────────────────
