@@ -64,7 +64,7 @@ class AkshareProvider(BaseProvider):
                                           start_date=start_date,
                                           end_date=end_date,
                                           adjust="qfq",
-                                          timeout=None)
+                                          timeout=12)
             if stock_df is None or stock_df.empty:
                 return pd.DataFrame()
             return _normalize_ohlcv(

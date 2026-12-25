@@ -115,7 +115,7 @@ def prepare_backtest_data_for_tick(df_sliding: pd.DataFrame, period: int = 20,
         补充了 bollinger_upper/bollinger_lower 等列的 DataFrame。
     """
     prepared = df_sliding.copy()
-    rolling = prepared["close"].rolling(window=period, min_periods=period)
+    rolling = prepared["close"].rolling(window=period, min_periods=1)  # 与 prepare_backtest_data 一致
     prepared["bollinger_mid"] = rolling.mean()
     prepared["bollinger_std"] = rolling.std(ddof=0)
     prepared["bollinger_upper"] = prepared["bollinger_mid"] + std_multiplier * prepared["bollinger_std"]

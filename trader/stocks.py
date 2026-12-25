@@ -989,6 +989,8 @@ def run_multi_strategy_backtest(
 
         spec = get_strategy_spec(strategy_key)
         params = strategies_params.get(strategy_key, {})
+        # 每个策略用其支持的成交价：传入价不支持时回退到 spec 默认价（如 close_reversal 用 close）
+        effective_trade_price = trade_price if trade_price in spec.supported_trade_prices else spec.supported_trade_prices[0]
 
         try:
             if spec.module_interface and spec.module_name:
@@ -1018,7 +1020,7 @@ def run_multi_strategy_backtest(
                     df=df_copy,
                     strategy=strategy,
                     symbol=symbol,
-                    trade_price=trade_price,
+                    trade_price=effective_trade_price,
                 )
                 sim_res.setdefault('init_cash', init_cash)
                 sim_res.setdefault('final_cash', sim_res.get('total_value', init_cash))
@@ -1031,7 +1033,7 @@ def run_multi_strategy_backtest(
                     lot_size=lot_size,
                     init_cash=init_cash,
                     source=source,
-                    trade_price=trade_price,
+                    trade_price=effective_trade_price,
                     **params,
                 )
         except Exception as e:

@@ -21,6 +21,11 @@ logger = logging.getLogger(__name__)
 
 # Ensure project root is on sys.path so sibling packages (e.g. `source`) can be imported
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+try:
+    from logging_config import setup_logging
+    setup_logging()  # 直接运行 Flask 时也启用异步日志；main.py 重复调用幂等
+except Exception:
+    pass
 
 
 app = Flask(__name__, template_folder='templates')
@@ -986,7 +991,10 @@ def run():
     strategy_params = _collect_strategy_form_params(strategy)
     tick_by_tick = request.form.get('tick_by_tick', '0') == '1'
     # 根据策略支持的交易价格字段动态选择，避免硬编码 open 导致收盘策略报错
-    _spec = stocks.get_strategy_spec(strategy)
+    try:
+        _spec = stocks.get_strategy_spec(strategy)
+    except ValueError:
+        return jsonify({'error': f'未知策略: {strategy}'}), 400
     request_payload = {
         'symbol': symbol,
         'strategy': strategy,
@@ -1529,18 +1537,24 @@ def papertrade_trades():
 @app.route('/save_preset', methods=['POST'])
 def save_preset_route():
     """保存参数预设。"""
-    data = request.get_json()
-    if not data or not data.get('name') or not data.get('strategy_key'):
+    data = request.get_json() or {}
+    name = data.get('name') or data.get('preset_name')
+    strategy_key = data.get('strategy_key') or data.get('strategy')
+    if not name or not strategy_key:
         return jsonify({'error': '缺少必填字段: name, strategy_key'}), 400
+    params = data.get('params')
+    if not params:
+        _known = {'name', 'preset_name', 'strategy', 'strategy_key', 'lot', 'lot_size', 'cash', 'init_cash', 'stock', 'stock_code', 'source', 'start_date', 'end_date', 'trade_price'}
+        params = {k: v for k, v in data.items() if k not in _known}
     try:
         persistence.save_preset(
-            name=data['name'],
-            strategy_key=data['strategy_key'],
-            params=data.get('params'),
+            name=name,
+            strategy_key=strategy_key,
+            params=params,
             source=data.get('source'),
-            lot_size=data.get('lot'),
-            init_cash=data.get('cash'),
-            stock_code=data.get('stock'),
+            lot_size=data.get('lot_size') or data.get('lot'),
+            init_cash=data.get('init_cash') or data.get('cash'),
+            stock_code=data.get('stock_code') or data.get('stock'),
             start_date=data.get('start_date'),
             end_date=data.get('end_date'),
             trade_price=data.get('trade_price'),
@@ -1565,7 +1579,7 @@ def list_presets_route():
     """列出所有预设。"""
     strategy_key = request.args.get('strategy_key')
     presets = persistence.list_presets(strategy_key=strategy_key)
-    return jsonify(presets)
+    return jsonify({'presets': [r.get('name') for r in presets]})
 
 
 @app.route('/delete_preset/<name>', methods=['DELETE'])
@@ -1582,7 +1596,7 @@ def delete_preset_route(name: str):
 def presets_for_strategy_route(strategy_key: str):
     """返回指定策略的预设列表。"""
     presets = persistence.list_presets(strategy_key=strategy_key)
-    return jsonify(presets)
+    return jsonify({'presets': [r.get('name') for r in presets]})
 
 
 # ── 回测结果历史 API ────────────────────────────────────
